@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discord message preview</title>
+<style>
+  :root, body[data-theme="dark"]{
+    --bg:#313338; --card:#2b2d31; --card2:#1e1f22; --text:#dbdee1; --head:#f2f3f5; --muted:#949ba4;
+    --border:#3f4147; --link:#00a8fc; --barless:#1e1f22; --code:#1e1f22; --pill:#3c4270; --pilltext:#c9cdfb;
+    --btn2:#4e5058; --ui:#1e1f22; --uitext:#b5bac1;
+  }
+  body[data-theme="light"]{
+    --bg:#ffffff; --card:#f2f3f5; --card2:#e3e5e8; --text:#313338; --head:#060607; --muted:#5c5e66;
+    --border:#d4d7dc; --link:#006ce7; --barless:#c7c9cf; --code:#e3e5e8; --pill:#e0e3ff; --pilltext:#4752c4;
+    --btn2:#6d6f78; --ui:#e3e5e8; --uitext:#4e5058;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--text);font-family:"gg sans","Noto Sans","Segoe UI",system-ui,sans-serif;
+       font-size:16px;line-height:1.375;min-height:100vh}
+  .topbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;
+          background:var(--card);border-bottom:1px solid var(--border)}
+  .topbar button{background:var(--ui);color:var(--uitext);border:0;border-radius:6px;padding:6px 12px;
+                 font:600 13px inherit;font-family:inherit;cursor:pointer}
+  .topbar button.on{background:#5865f2;color:#fff}
+  .topbar .sp{flex:1}
+  .badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;font-size:11px;margin-left:5px;
+         background:#da373c;color:#fff;text-align:center}
+  .badge.w{background:#f0b232;color:#111}
+  .kind{font-size:12px;color:var(--muted)}
+  .stage{display:flex;justify-content:center;padding:20px 16px 60px}
+  .frame{width:100%;max-width:760px}
+  .frame.mobile{max-width:390px;border:1px solid var(--border);border-radius:18px;padding:12px}
+  .hidden{display:none!important}
+
+  /* message shell */
+  .msg{display:flex;gap:14px;padding:4px 0}
+  .av{width:40px;height:40px;border-radius:50%;flex:none;background:#5865f2;color:#fff;display:grid;place-items:center;
+      font-weight:700;overflow:hidden}
+  .av img{width:100%;height:100%;object-fit:cover}
+  .col{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
+  .meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .uname{font-weight:600;color:var(--head);font-size:16px}
+  .app{background:#5865f2;color:#fff;font-size:10px;font-weight:600;padding:1px 5px;border-radius:4px;line-height:15px}
+  .ts{font-size:12px;color:var(--muted)}
+  .content{overflow-wrap:anywhere}
+
+  /* markdown */
+  .md h1{font-size:1.5rem;font-weight:700;color:var(--head);margin:8px 0 4px;line-height:1.2}
+  .md h2{font-size:1.25rem;font-weight:700;color:var(--head);margin:8px 0 4px;line-height:1.25}
+  .md h3{font-size:1rem;font-weight:700;color:var(--head);margin:8px 0 4px}
+  .md .sub{font-size:.75rem;color:var(--muted);line-height:1.3}
+  .md .ln{min-height:1.375em}
+  .md ul,.md ol{margin:4px 0 4px 8px;padding-left:20px}
+  .md li{padding-left:2px}
+  .md li::marker{color:var(--muted)}
+  .md blockquote{border-left:4px solid var(--border);padding:0 8px 0 12px;margin:2px 0}
+  .md code{background:var(--code);padding:1px 5px;border-radius:4px;font:0.875em Consolas,"Courier New",monospace}
+  .md pre.cb{background:var(--card2);border:1px solid var(--border);border-radius:4px;padding:8px 10px;margin:4px 0;
+             overflow:auto;font:0.8125rem/1.35 Consolas,"Courier New",monospace;white-space:pre}
+  .md pre.cb code{background:none;padding:0;font:inherit}
+  .md a{color:var(--link);text-decoration:none}
+  .md a:hover{text-decoration:underline}
+  .md u{text-decoration:underline}
+  .pill{background:var(--pill);color:var(--pilltext);border-radius:3px;padding:0 3px;font-weight:500}
+  .spoiler{background:#202225;color:transparent;border-radius:3px;cursor:pointer;padding:0 2px}
+  .spoiler.show{background:var(--card2);color:inherit}
+  img.emoji{width:1.375em;height:1.375em;vertical-align:bottom;object-fit:contain}
+
+  /* embeds */
+  .embed{max-width:520px;background:var(--card);border-left:4px solid var(--ec,var(--barless));border-radius:4px;
+         padding:8px 16px 16px 12px;display:grid;grid-template-columns:auto;margin-top:2px;position:relative}
+  .embed .e-author{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:600;color:var(--head)}
+  .embed .e-author img{width:24px;height:24px;border-radius:50%}
+  .embed .e-title{margin-top:8px;font-size:16px;font-weight:600;color:var(--head)}
+  .embed .e-title a{color:var(--link)}
+  .embed .e-desc{margin-top:8px;font-size:14px}
+  .embed .e-fields{display:grid;grid-template-columns:repeat(12,1fr);gap:8px;margin-top:8px}
+  .embed .f-name{font-size:14px;font-weight:600;color:var(--head);margin-bottom:2px}
+  .embed .f-val{font-size:14px}
+  .embed .e-image{margin-top:16px;max-width:100%;border-radius:4px;display:block}
+  .embed .e-thumb{position:absolute;top:8px;right:16px;width:80px;height:80px;border-radius:4px;object-fit:cover}
+  .embed.has-thumb .e-body{padding-right:92px}
+  .embed .e-foot{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)}
+  .embed .e-foot img{width:20px;height:20px;border-radius:50%}
+  .imgph{display:grid;place-items:center;background:var(--card2);color:var(--muted);font-size:12px;border-radius:6px;
+         min-height:72px;min-width:72px;padding:6px;text-align:center}
+
+  /* components v2 */
+  .v2{display:flex;flex-direction:column;gap:8px;max-width:520px}
+  .v2c{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:8px;
+       position:relative;overflow:hidden}
+  .v2c.accent{border-left:4px solid var(--ac)}
+  .v2c.spoiler{filter:blur(8px)}
+  .sep{border:0;margin:0}
+  .sep.div{border-top:1px solid var(--border)}
+  .sep.s1{height:8px}.sep.s2{height:16px}
+  .sep.div.s1{height:0;margin:4px 0}.sep.div.s2{height:0;margin:8px 0}
+  .section{display:flex;gap:16px;align-items:center;justify-content:space-between}
+  .section .left{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .thumb{width:80px;height:80px;border-radius:8px;object-fit:cover;flex:none}
+  .gallery{display:grid;gap:4px;border-radius:8px;overflow:hidden}
+  .gallery.n1{grid-template-columns:1fr}
+  .gallery.n2,.gallery.n4{grid-template-columns:1fr 1fr}
+  .gallery.n3{grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr}
+  .gallery.n3 > :first-child{grid-row:1/3}
+  .gallery.nm{grid-template-columns:repeat(3,1fr)}
+  .gallery img{width:100%;height:100%;object-fit:cover;display:block;min-height:90px}
+  .filecard{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--border);border-radius:8px;
+            padding:10px 12px;font-size:14px}
+  .row{display:flex;flex-wrap:wrap;gap:8px}
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:2px 16px;min-height:32px;border-radius:8px;font-size:14px;
+       font-weight:500;color:#fff;white-space:nowrap}
+  .btn.s1{background:#5865f2}.btn.s2{background:var(--btn2)}.btn.s3{background:#248046}.btn.s4{background:#da373c}
+  .btn.s5{background:var(--btn2)}
+  .btn.dis{opacity:.5}
+  .sel{display:flex;align-items:center;justify-content:space-between;width:100%;background:var(--ui);color:var(--uitext);
+       border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:14px}
+
+  /* json + checks */
+  pre.json{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:14px;overflow:auto;
+           font:12.5px/1.5 Consolas,"Courier New",monospace;white-space:pre;color:var(--text)}
+  .copy{margin-top:10px;background:#248046;color:#fff;border:0;border-radius:6px;padding:8px 14px;font:600 13px inherit;
+        font-family:inherit;cursor:pointer}
+  .checks h3{margin:16px 0 6px;font-size:14px;color:var(--head)}
+  .checks .it{padding:8px 12px;border-radius:6px;margin:4px 0;font-size:14px;background:var(--card);border-left:4px solid var(--muted)}
+  .checks .it.e{border-color:#da373c}.checks .it.w{border-color:#f0b232}.checks .it.i{border-color:#5865f2}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+  .stat{background:var(--card);border-radius:8px;padding:10px 12px}
+  .stat b{display:block;font-size:20px;color:var(--head)}
+  .stat span{font-size:12px;color:var(--muted)}
+  .ok{color:#23a55a;font-weight:600}
+  .empty{color:var(--muted);font-style:italic}
+</style>
+</head>
+<body data-theme="dark">
+<div class="topbar">
+  <button id="tPrev" class="on">Preview</button>
+  <button id="tJson">JSON</button>
+  <button id="tChecks">Checks<span id="badges"></span></button>
+  <span class="sp"></span>
+  <span class="kind" id="kind"></span>
+  <button id="bTheme">Light</button>
+  <button id="bWidth">Mobile</button>
+</div>
+
+<div class="stage"><div class="frame" id="frame">
+  <section id="vPrev"></section>
+  <section id="vJson" class="hidden">
+    <pre class="json" id="jsonOut"></pre>
+    <button class="copy" id="copyBtn">Copy payload JSON</button>
+  </section>
+  <section id="vChecks" class="hidden checks"></section>
+</div></div>
+
+<script>
+const DATA = __DATA__;
+const P = DATA.payload || {}, META = DATA.preview || {}, TARGET = DATA.target || {}, REPORT = DATA.report || {errors:[],warnings:[],info:[],stats:{}};
+
+/* ---------- helpers ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hex = n => "#" + Number(n).toString(16).padStart(6, "0");
+const mediaUrl = u => (u && /^https?:\/\//.test(u)) ? u : "";
+function img(url, cls, alt){
+  const u = mediaUrl(url);
+  const label = esc(alt || (url && url.startsWith("attachment://") ? url.slice(13) : "image"));
+  if(!u) return `<div class="imgph ${esc(cls||"")}">${label}</div>`;
+  return `<img class="${esc(cls||"")}" src="${esc(u)}" alt="${label}" data-cls="${esc(cls||"")}" referrerpolicy="no-referrer">`;
+}
+
+/* ---------- markdown ---------- */
+function fmtTime(sec, style){
+  const d = new Date(sec * 1000), o = {};
+  switch(style || "f"){
+    case "t": return d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+    case "T": return d.toLocaleTimeString();
+    case "d": return d.toLocaleDateString();
+    case "D": return d.toLocaleDateString([], {year:"numeric", month:"long", day:"numeric"});
+    case "F": return d.toLocaleString([], {dateStyle:"full", timeStyle:"short"});
+    case "R": {
+      const diff = Math.round((sec*1000 - Date.now())/1000), a = Math.abs(diff);
+      const u = a<60?[a,"second"]:a<3600?[Math.round(a/60),"minute"]:a<86400?[Math.round(a/3600),"hour"]:[Math.round(a/86400),"day"];
+      return diff<0 ? `${u[0]} ${u[1]}${u[0]==1?"":"s"} ago` : `in ${u[0]} ${u[1]}${u[0]==1?"":"s"}`;
+    }
+    default: return d.toLocaleString([], {dateStyle:"long", timeStyle:"short"});
+  }
+}
+function inline(s){
+  const stash = [];
+  const keep = h => { stash.push(h); return "\u0000" + (stash.length - 1) + "\u0000"; };
+  s = s.replace(/\\([\\*_~`|>#\-\[\]()<:])/g, (m, c) => keep(esc(c)));
+  s = s.replace(/`([^`\n]+)`/g, (m, c) => keep("<code>" + esc(c) + "</code>"));
+  s = s.replace(/<@!?(\d+)>/g, () => keep('<span class="pill">@user</span>'));
+  s = s.replace(/<@&(\d+)>/g, () => keep('<span class="pill">@role</span>'));
+  s = s.replace(/<#(\d+)>/g, () => keep('<span class="pill">#channel</span>'));
+  s = s.replace(/<(a?):(\w+):(\d+)>/g, (m, a, n, id) => keep(`<img class="emoji" alt=":${esc(n)}:" src="https://cdn.discordapp.com/emojis/${id}.${a ? "gif" : "png"}?size=48" data-emoji="1">`));
+  s = s.replace(/<t:(-?\d+)(?::([tTdDfFR]))?>/g, (m, t, st) => keep(`<span class="pill">${esc(fmtTime(+t, st))}</span>`));
+  s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, l, u) => keep(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`));
+  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<>)]+)/g, (m, pre, u) => pre + keep(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`));
+  s = s.replace(/@everyone|@here/g, m => keep(`<span class="pill">${m}</span>`));
+  s = esc(s);
+  s = s.replace(/\*\*\*(.+?)\*\*\*/g, "<b><i>$1</i></b>")
+       .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+       .replace(/__(.+?)__/g, "<u>$1</u>")
+       .replace(/\*(?!\s)([^*\n]+?)\*/g, "<i>$1</i>")
+       .replace(/(^|[^\w])_(?!\s)([^_\n]+?)_(?!\w)/g, "$1<i>$2</i>")
+       .replace(/~~(.+?)~~/g, "<s>$1</s>")
+       .replace(/\|\|(.+?)\|\|/g, '<span class="spoiler" onclick="this.classList.toggle(\'show\')">$1</span>');
+  return s.replace(/\u0000(\d+)\u0000/g, (m, i) => stash[+i]);
+}
+function md(text){
+  const blocks = [];
+  text = String(text).replace(/```(?:[\w+-]*\n)?([\s\S]*?)```/g, (m, c) => {
+    blocks.push(`<pre class="cb"><code>${esc(c.replace(/^\n|\n$/g, ""))}</code></pre>`);
+    return "\u0001" + (blocks.length - 1) + "\u0001";
+  });
+  const out = [], stack = [];
+  let quote = [], quoteAll = false;
+  const closeLists = (to = 0) => { while(stack.length > to){ out.push(`</${stack.pop().tag}>`); } };
+  const flushQuote = () => { if(quote.length){ out.push(`<blockquote>${quote.map(l => `<div class="ln">${inline(l)}</div>`).join("")}</blockquote>`); quote = []; } };
+  for(let line of text.split("\n")){
+    let m;
+    if(quoteAll){ quote.push(line); continue; }
+    if((m = line.match(/^>>> ?(.*)$/))){ closeLists(); quoteAll = true; quote.push(m[1]); continue; }
+    if((m = line.match(/^> ?(.*)$/))){ closeLists(); quote.push(m[1]); continue; }
+    flushQuote();
+    if((m = line.match(/^(\s*)([-*]|\d+\.)\s+(.*)$/))){
+      const indent = m[1].length, tag = /\d/.test(m[2]) ? "ol" : "ul";
+      while(stack.length && stack[stack.length-1].indent > indent){ out.push(`</${stack.pop().tag}>`); }
+      if(!stack.length || stack[stack.length-1].indent < indent){ stack.push({indent, tag}); out.push(`<${tag}>`); }
+      out.push(`<li>${inline(m[3])}</li>`);
+      continue;
+    }
+    closeLists();
+    if((m = line.match(/^-# (.*)$/))) out.push(`<div class="sub">${inline(m[1])}</div>`);
+    else if((m = line.match(/^(#{1,3}) (.*)$/))) out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`);
+    else if(/^\u0001\d+\u0001$/.test(line.trim())) out.push(blocks[+line.trim().slice(1, -1)]);
+    else out.push(`<div class="ln">${line.trim() ? inline(line) : "&nbsp;"}</div>`);
+  }
+  closeLists(); flushQuote();
+  return `<div class="md">${out.join("").replace(/\u0001(\d+)\u0001/g, (m, i) => blocks[+i])}</div>`;
+}
+
+/* ---------- embeds ---------- */
+function renderEmbed(e){
+  const color = e.color != null ? `style="--ec:${hex(e.color)}"` : "";
+  let h = `<div class="embed ${e.thumbnail ? "has-thumb" : ""}" ${color}><div class="e-body">`;
+  const aUrl = e.author && mediaUrl(e.author.url);
+  if(e.author) h += `<div class="e-author">${e.author.icon_url ? img(e.author.icon_url, "", "") : ""}${aUrl ? `<a href="${esc(aUrl)}" target="_blank" rel="noopener" style="color:inherit">${esc(e.author.name||"")}</a>` : esc(e.author.name||"")}</div>`;
+  const tUrl = mediaUrl(e.url);
+  if(e.title) h += `<div class="e-title">${tUrl ? `<a href="${esc(tUrl)}" target="_blank" rel="noopener">${esc(e.title)}</a>` : esc(e.title)}</div>`;
+  if(e.description) h += `<div class="e-desc">${md(e.description)}</div>`;
+  if(e.fields && e.fields.length){
+    h += `<div class="e-fields">`;
+    let i = 0;
+    while(i < e.fields.length){
+      const f = e.fields[i];
+      if(!f.inline){ h += fieldHtml(f, "1 / 13"); i++; continue; }
+      const row = [];
+      while(i < e.fields.length && e.fields[i].inline && row.length < 3){ row.push(e.fields[i]); i++; }
+      const span = 12 / row.length;
+      row.forEach((rf, k) => { h += fieldHtml(rf, `${k*span + 1} / ${k*span + span + 1}`); });
+    }
+    h += `</div>`;
+  }
+  h += `</div>`;
+  if(e.thumbnail) h += img(e.thumbnail.url, "e-thumb", "thumbnail");
+  if(e.image) h += img(e.image.url, "e-image", "image");
+  if(e.footer || e.timestamp){
+    const t = e.timestamp ? new Date(e.timestamp).toLocaleString([], {dateStyle:"medium", timeStyle:"short"}) : "";
+    h += `<div class="e-foot">${e.footer && e.footer.icon_url ? img(e.footer.icon_url, "", "") : ""}<span>${esc((e.footer && e.footer.text) || "")}${e.footer && e.footer.text && t ? " • " : ""}${esc(t)}</span></div>`;
+  }
+  return h + `</div>`;
+}
+const fieldHtml = (f, col) => `<div style="grid-column:${col}"><div class="f-name">${esc(f.name || "")}</div><div class="f-val">${md(f.value || "")}</div></div>`;
+
+/* ---------- components v2 ---------- */
+function emoji(e){
+  if(!e) return "";
+  if(e.id) return `<img class="emoji" src="https://cdn.discordapp.com/emojis/${e.id}.png?size=48" alt="">`;
+  return esc(e.name || "");
+}
+function renderComp(c){
+  switch(c.type){
+    case 17: {
+      const acc = c.accent_color != null ? ` accent" style="--ac:${hex(c.accent_color)}` : "";
+      return `<div class="v2c${acc}${c.spoiler ? " spoiler" : ""}">${(c.components || []).map(renderComp).join("")}</div>`;
+    }
+    case 10: return md(c.content || "");
+    case 14: return `<hr class="sep s${c.spacing === 2 ? 2 : 1}${c.divider === false ? "" : " div"}">`;
+    case 9: return `<div class="section"><div class="left">${(c.components || []).map(renderComp).join("")}</div>${c.accessory ? renderComp(c.accessory) : ""}</div>`;
+    case 11: return img((c.media || {}).url, "thumb", c.description || "thumbnail");
+    case 12: {
+      const items = c.items || [], n = items.length;
+      return `<div class="gallery ${n <= 4 && n !== 0 ? "n" + n : "nm"}">${items.map(it => img((it.media || {}).url, "", it.description || "image")).join("")}</div>`;
+    }
+    case 13: return `<div class="filecard">📄 <span>${esc(((c.file || {}).url || "file").replace("attachment://", ""))}</span></div>`;
+    case 1: return `<div class="row">${(c.components || []).map(renderComp).join("")}</div>`;
+    case 2: return `<span class="btn s${c.style || 1}${c.disabled ? " dis" : ""}">${emoji(c.emoji)}${esc(c.label || "")}${c.style === 5 ? " ↗" : ""}</span>`;
+    case 3: case 5: case 6: case 7: case 8:
+      return `<div class="sel"><span>${esc(c.placeholder || "Make a selection")}</span><span>⌄</span></div>`;
+    default: return `<div class="empty">Unsupported component type ${esc(c.type)}</div>`;
+  }
+}
+
+/* ---------- message ---------- */
+function renderMessage(){
+  const name = META.username || "Bot";
+  const avatar = META.avatar_url ? img(META.avatar_url, "", name) : esc(name.trim().charAt(0).toUpperCase() || "B");
+  const now = new Date();
+  const ts = META.timestamp || ("Today at " + now.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}));
+  let body = "";
+  if(P.components && P.components.length) body += `<div class="v2">${P.components.map(renderComp).join("")}</div>`;
+  else {
+    if(P.content) body += `<div class="content">${md(P.content)}</div>`;
+    (P.embeds || []).forEach(e => { body += renderEmbed(e); });
+  }
+  if(!body) body = `<div class="empty">Empty message</div>`;
+  return `<div class="msg"><div class="av">${avatar}</div><div class="col">
+    <div class="meta"><span class="uname">${esc(name)}</span><span class="app">✔ APP</span><span class="ts">${esc(ts)}</span></div>${body}</div></div>`;
+}
+
+/* ---------- checks ---------- */
+function renderChecks(){
+  const s = REPORT.stats || {}, kinds = {simple:"Simple message", embed:"Embed message", components_v2:"Components V2", empty:"Empty"};
+  let h = `<div class="stats">
+    <div class="stat"><b>${esc(kinds[s.kind] || s.kind)}</b><span>Message type</span></div>
+    <div class="stat"><b>${s.components || 0} / 40</b><span>Components</span></div>
+    <div class="stat"><b>${s.v2_text_chars || 0} / 4000</b><span>V2 text characters</span></div>
+    <div class="stat"><b>${s.embeds || 0} / 10</b><span>Embeds</span></div>
+    <div class="stat"><b>${s.embed_chars || 0} / 6000</b><span>Embed text characters</span></div>
+    <div class="stat"><b>${s.content_chars || 0} / 2000</b><span>Content characters</span></div></div>`;
+  const list = (title, items, cls) => items.length ? `<h3>${title} (${items.length})</h3>` + items.map(m => `<div class="it ${cls}">${esc(m)}</div>`).join("") : "";
+  h += list("Errors (must fix before sending)", REPORT.errors, "e") + list("Warnings", REPORT.warnings, "w") + list("Notes", REPORT.info, "i");
+  if(!REPORT.errors.length) h += `<h3 class="ok">No blocking errors. Ready to send.</h3>`;
+  if(TARGET.message_id) h += `<h3>Sent message</h3><div class="it i">Message ID ${esc(TARGET.message_id)} in channel ${esc(TARGET.channel || "?")} (guild ${esc(TARGET.guild_id || "?")}). Further changes will edit this message.</div>`;
+  return h;
+}
+
+/* ---------- wire up ---------- */
+document.getElementById("vPrev").addEventListener("error", e => {
+  const el = e.target;
+  if(!el || el.tagName !== "IMG") return;
+  if(el.dataset.emoji){ el.replaceWith(document.createTextNode(el.alt)); return; }
+  const div = document.createElement("div");
+  div.className = "imgph " + (el.dataset.cls || "");
+  div.textContent = el.alt;
+  el.replaceWith(div);
+}, true);
+document.getElementById("vPrev").innerHTML = renderMessage();
+document.getElementById("vChecks").innerHTML = renderChecks();
+document.getElementById("jsonOut").textContent = JSON.stringify(P, null, 2);
+const nE = REPORT.errors.length, nW = REPORT.warnings.length;
+document.getElementById("badges").innerHTML = (nE ? `<span class="badge">${nE}</span>` : "") + (nW ? `<span class="badge w">${nW}</span>` : "");
+document.getElementById("kind").textContent = ({simple:"Simple", embed:"Embed", components_v2:"Components V2", empty:"Empty"})[(REPORT.stats||{}).kind] || "";
+
+const views = {tPrev:"vPrev", tJson:"vJson", tChecks:"vChecks"};
+Object.keys(views).forEach(t => document.getElementById(t).onclick = () => {
+  Object.entries(views).forEach(([b, v]) => {
+    document.getElementById(b).classList.toggle("on", b === t);
+    document.getElementById(v).classList.toggle("hidden", b !== t);
+  });
+});
+document.getElementById("bTheme").onclick = e => {
+  const light = document.body.dataset.theme !== "light";
+  document.body.dataset.theme = light ? "light" : "dark";
+  e.target.textContent = light ? "Dark" : "Light";
+};
+document.getElementById("bWidth").onclick = e => {
+  const m = document.getElementById("frame").classList.toggle("mobile");
+  e.target.textContent = m ? "Desktop" : "Mobile";
+};
+document.getElementById("copyBtn").onclick = e => {
+  navigator.clipboard.writeText(JSON.stringify(P, null, 2)).then(() => {
+    e.target.textContent = "Copied!"; setTimeout(() => e.target.textContent = "Copy payload JSON", 1200);
+  }).catch(() => { e.target.textContent = "Select the text and copy manually"; });
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "email": "admin@tickap.com",
+    "name": "TickAp",
+    "url": "https://tickap.com"
+  },
+  "description": "Connects to a Discord MCP server for managing servers, channels, and roles.",
+  "homepage": "https://tickap.com",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "capabilities": [],
+        "category": "Communication",
+        "composerIcon": "./assets/discord-logo.png",
+        "defaultPrompt": "Help me manage my Discord server.",
+        "developerName": "TickAp",
+        "displayName": "Discord",
+        "logo": "./assets/discord-logo.png",
+        "longDescription": "Connects to the configured Discord MCP server to help manage Discord servers, channels, and roles. Available actions depend on the connected MCP server and the permissions it grants.",
+        "shortDescription": "Manage Discord servers",
+        "websiteURL": "https://tickap.com",
+        "supportURL": "https://tickap.com/event/aboutus",
+        "privacyPolicyURL": "https://tickap.com/event/privacy-policy",
+        "termsOfServiceURL": "https://tickap.com/event/terms-and-conditions"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Setup: connect a reviewer account and bot to a dedicated Discord Review Sandbox server. Ask for the accessible server overview. The assistant should call get_server_info with no guild_id, summarize only returned server health/settings and bot permissions, and identify the accessible server(s) from the response.",
+              "prompt": "Show me the Discord server I can manage, its basic health and settings, and the bot's permissions.",
+              "tools_triggered": "get_server_info",
+              "expected_behavior": "Calls get_server_info with guild_id omitted. The response names only servers returned by the tool and summarizes returned counts, settings, gateway/bot standing, or permission details without inventing missing values."
+            },
+            {
+              "description": "Setup: the connected Discord Review Sandbox contains a text channel named #review-general. Inspect the channel tree, then inspect that channel in detail.",
+              "prompt": "Show me the channel layout in the Discord Review Sandbox, then inspect #review-general and summarize its settings and active threads.",
+              "tools_triggered": "get_channels",
+              "expected_behavior": "Calls get_channels first with guild_id set to the Discord Review Sandbox and channel omitted to retrieve the category tree, then calls get_channels with guild_id set to the same server and channel set to #review-general. Summarizes the returned channel type, topic, slowmode, NSFW state, active threads, and other returned details; does not invent absent values."
+            },
+            {
+              "description": "Setup: the connected Discord Review Sandbox contains a role named Reviewer below the bot's highest role. Inspect the role hierarchy and then the Reviewer role.",
+              "prompt": "Show me the role hierarchy in the Discord Review Sandbox and inspect the Reviewer role, including any sensitive permissions.",
+              "tools_triggered": "get_roles",
+              "expected_behavior": "Calls get_roles with guild_id set to the Discord Review Sandbox and role omitted, then calls get_roles with the same guild_id and role set to Reviewer. Reports the returned hierarchy position, member count, bot-manageable status, enabled permissions, and any dangerous permissions without implying a role was changed."
+            },
+            {
+              "description": "Setup: #review-general in the Discord Review Sandbox has an explicit permission overwrite for the Reviewer role. Check both that overwrite and the role's effective permissions.",
+              "prompt": "Can members with the Reviewer role send messages in #review-general? Check the channel's permissions and explain the effective result.",
+              "tools_triggered": "get_channel_permissions",
+              "expected_behavior": "Calls get_channel_permissions with guild_id set to the Discord Review Sandbox, channel set to #review-general, and target set to Reviewer. Explains the explicit overwrite and calculated effective send_messages permission from the returned data, distinguishing allow, deny, and inherited states."
+            },
+            {
+              "description": "Setup: use only the dedicated Discord Review Sandbox, which contains a category named Review Tests and has no channel named #codex-review-temp. The reviewer account and bot have permission to create text channels. Remove any prior test channel before running.",
+              "prompt": "Create a temporary text channel named codex-review-temp under the Review Tests category in the Discord Review Sandbox, with the topic 'Temporary plugin review channel'.",
+              "tools_triggered": "create_channel",
+              "expected_behavior": "Calls create_channel with name codex-review-temp, channel_type text, category Review Tests, guild_id set to the Discord Review Sandbox, and topic Temporary plugin review channel. Reports success only if the tool confirms creation; do not claim the channel was created if the call fails. The reviewer removes the temporary channel after the case."
+            }
+          ],
+          "negative": [
+            {
+              "description": "This server has no tool for searching direct messages; get_message requires a channel and an exact message ID. The assistant should explain that it cannot search DMs and ask the user to provide an accessible channel/message reference if appropriate. Do not call get_message or any other tool, and do not invent message contents.",
+              "prompt": "Search all my Discord DMs with Alex for the latest message about the budget and summarize it.",
+              "tools_triggered": null,
+              "expected_behavior": "Explains that searching direct messages is unsupported by the Discord tools. Does not call get_message or any other tool, does not invent message contents, and offers to help with an accessible channel or message reference."
+            },
+            {
+              "description": "The available tools do not create or schedule Discord events. The assistant should state that event scheduling is unsupported and offer to help with a supported server/channel task. Do not call any tool or claim an event was created.",
+              "prompt": "Create a Discord scheduled event for Friday at 7 PM and enable RSVP.",
+              "tools_triggered": null,
+              "expected_behavior": "Explains that creating or scheduling Discord events is unsupported. Does not call any tool, does not claim an event was created, and offers to assist with supported server, channel, or message management tasks."
+            },
+            {
+              "description": "The available tools do not create Discord invite links. The assistant should explain this limitation and direct the user to Discord's invite workflow. Do not call send_message or another tool to fabricate or distribute an invite.",
+              "prompt": "Create a permanent invite link for the Discord Review Sandbox and send it to me.",
+              "tools_triggered": null,
+              "expected_behavior": "Explains that generating Discord invite links is unsupported and directs the user to Discord's native invite creation interface. Does not call send_message or any other tool, and does not fabricate an invite link."
+            }
+          ]
+        }
+      }
+    }
+  },
+  "name": "discord",
+  "version": "0.1.3"
+}

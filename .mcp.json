@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "discord": {
+      "type": "streamable-http",
+      "url": "https://discordmcp.tickap.com"
+    }
+  }
+}

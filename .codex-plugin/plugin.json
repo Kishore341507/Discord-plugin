@@ -1,0 +1,29 @@
+{
+  "interface": {
+    "capabilities": [],
+    "category": "Communication",
+    "composerIcon": "./assets/discord-logo.png",
+    "defaultPrompt": "Help me manage my Discord server.",
+    "developerName": "TickAp",
+    "displayName": "Discord",
+    "logo": "./assets/discord-logo.png",
+    "longDescription": "Connects to the configured Discord MCP server to help manage Discord servers, channels, and roles. Available actions depend on the connected MCP server and the permissions it grants.",
+    "shortDescription": "Manage Discord servers",
+    "websiteURL": "https://tickap.com",
+    "supportURL": "https://tickap.com/event/aboutus",
+    "privacyPolicyURL": "https://tickap.com/event/privacy-policy",
+    "termsOfServiceURL": "https://tickap.com/event/terms-and-conditions"
+  },
+  "name": "discord",
+  "version": "0.1.3",
+  "description": "Connects to a Discord MCP server for managing servers, channels, and roles.",
+  "author": {
+    "name": "TickAp",
+    "email": "admin@tickap.com",
+    "url": "https://tickap.com"
+  },
+  "homepage": "https://tickap.com",
+  "keywords": [],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}
