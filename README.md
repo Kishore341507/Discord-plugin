@@ -9,6 +9,7 @@
 [![Version](https://img.shields.io/badge/version-0.1.3-5865F2?style=flat-square)](./plugin.json)
 [![Transport](https://img.shields.io/badge/MCP-Streamable%20HTTP-5865F2?style=flat-square)](./mcp.json)
 [![Auth](https://img.shields.io/badge/auth-OAuth%202.0-success?style=flat-square)](#authentication)
+[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](./LICENSE)
 [![Provider](https://img.shields.io/badge/by-TickAp-2b2d31?style=flat-square)](https://tickap.com)
 
 </div>
@@ -260,3 +261,9 @@ python skills/discord-message-builder/scripts/validate.py discord-messages/<slug
 - **Support:** [tickap.com/event/aboutus](https://tickap.com/event/aboutus)
 - **Privacy Policy:** [tickap.com/event/privacy-policy](https://tickap.com/event/privacy-policy)
 - **Terms of Service:** [tickap.com/event/terms-and-conditions](https://tickap.com/event/terms-and-conditions)
+
+---
+
+## License
+
+This repository's plugin manifests, skill files, and scripts are released under the [MIT License](./LICENSE). This license does not cover third-party trademarks (such as Discord's name or logo) or the hosted MCP server backend at `discordmcp.tickap.com`.
